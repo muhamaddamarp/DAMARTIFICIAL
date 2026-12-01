@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DAMARTIFICIAL | Personal Focus &amp; Reminder Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="hud-shell">
+    <!-- Top Navigation Header -->
+    <header class="hud-header">
+      <div class="header-brand">
+        <span class="brand-mini-orb" aria-hidden="true"></span>
+        <span class="header-title">DAMARTIFICIAL</span>
+        <div id="global-status-badge" class="status-badge" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="global-status-text">Standby</span>
+        </div>
+      </div>
+
+      <nav class="hud-nav" aria-label="Menu utama DAMARTIFICIAL">
+        <button type="button" class="nav-btn is-active" data-view="core" aria-current="page">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span>Core</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="reminders">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span>Ingatkan</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="tasks">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 11 12 14 22 4"></polyline>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+          <span>Tugas</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="guard">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          <span>Guard</span>
+        </button>
+        <button type="button" class="nav-btn" data-view="stats">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+          <span>Stat</span>
+        </button>
+      </nav>
+
+      <div class="header-controls">
+        <button id="motion-toggle-btn" type="button" class="icon-btn" aria-pressed="false" aria-label="Jeda animasi aurora" title="Jeda atau lanjutkan animasi aurora">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16"></rect>
+            <rect x="14" y="4" width="4" height="16"></rect>
+          </svg>
+        </button>
+        <button id="sound-toggle-btn" type="button" class="icon-btn" aria-pressed="true" aria-label="Suara pengingat aktif" title="Aktifkan atau matikan suara pengingat">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+        <button id="settings-open-btn" type="button" class="icon-btn" aria-label="Buka pengaturan" title="Pengaturan DAMARTIFICIAL">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="hud-main">
+      <!-- Active Alert Banner -->
+      <div id="alert-banner" class="alert-banner" role="alert" hidden>
+        <div id="alert-banner-text" class="alert-banner-text"></div>
+        <div class="alert-banner-actions">
+          <button id="alert-confirm-btn" type="button" class="btn btn-primary btn-sm">Kembali Fokus</button>
+          <button id="alert-dismiss-btn" type="button" class="btn btn-sm">Tutup</button>
+        </div>
+      </div>
+
+      <!-- VIEW 1: CORE AURORA COMMAND CENTER -->
+      <section id="view-core" class="view-panel is-active" aria-label="Pusat kontrol DAMARTIFICIAL">
+        <div class="bento-grid">
+          <!-- Left Column Widgets -->
+          <aside class="side-col" aria-label="Panel fokus dan agenda">
+            <div class="widget-card">
+              <div class="widget-head">
+                <h2 class="widget-title">Sesi Fokus</h2>
+                <span id="widget-focus-badge" class="widget-tag">Siap</span>
+              </div>
+              <div class="widget-metric-row">
+                <div>
+                  <div id="widget-focus-clock" class="widget-big-num">25:00</div>
+                  <div id="widget-focus-meta" class="item-meta">Durasi default</div>
+                </div>
+                <button id="card-focus" type="button" class="btn btn-primary btn-sm">Mulai</button>
+              </div>
+              <div class="progress-track" aria-hidden="true">
+                <div id="focus-progress-fill" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="widget-card">
+              <div class="widget-head">
+                <h2 class="widget-title">Anti-Distraksi Guard</h2>
+                <span id="card-guard-meta" class="widget-tag">Nonaktif</span>
+              </div>
+              <p class="widget-desc">Check-in berkala agar tidak kebablasan membuka game saat tugas belum selesai.</p>
+              <button id="card-guard" type="button" class="btn btn-sm" aria-pressed="false" style="width: 100%;">Aktifkan Guard</button>
+            </div>
+
+            <div class="widget-card">
+              <div class="widget-head">
+                <h2 class="widget-title">Target Tugas</h2>
+                <span id="card-tasks-meta" class="widget-tag">0 aktif</span>
+              </div>
+              <p id="widget-pinned-task" class="widget-desc">Belum ada tugas dikunci.</p>
+              <button id="card-tasks" type="button" class="btn btn-sm" style="width: 100%;">+ Kelola Tugas</button>
+            </div>
+          </aside>
+
+          <!-- Center Aurora Stage -->
+          <div class="center-stage">
+            <div class="clock-block">
+              <p id="greeting-text" class="greeting-text">Selamat datang</p>
+              <h1 id="live-clock" class="live-clock">00:00</h1>
+              <p id="live-date" class="live-date">Memuat tanggal...</p>
+            </div>
+
+            <div id="core-stage" class="aurora-stage">
+              <div class="aurora-glow" aria-hidden="true"></div>
+              <button id="orb-trigger-btn" type="button" class="aurora-orb" aria-label="Mulai atau jeda sesi fokus">
+                <span class="aurora-orb-sheen" aria-hidden="true"></span>
+                <img
+                  src="assets/DAMARTIFICIAL_LOGO.png"
+                  alt="Logo DAMARTIFICIAL"
+                  class="core-logo-img"
+                  width="112"
+                  height="60"
+                  fetchpriority="high"
+                >
+              </button>
+            </div>
+
+            <div class="core-status-block" aria-live="polite">
+              <p id="core-status-text" class="core-status-text">Standing by</p>
+              <p id="core-substatus" class="core-substatus">Klik orb atau ketik perintah di bawah untuk mulai fokus.</p>
+              <div id="timer-actions" class="timer-actions" hidden>
+                <button id="timer-pause-btn" type="button" class="btn btn-sm">Jeda</button>
+                <button id="timer-reset-btn" type="button" class="btn btn-sm btn-danger">Reset</button>
+                <button id="game-stop-btn" type="button" class="btn btn-primary btn-sm" hidden>Selesai Main</button>
+                <button id="resume-focus-btn" type="button" class="btn btn-primary btn-sm" hidden>Lanjutkan Fokus</button>
+              </div>
+            </div>
+
+            <!-- Command Input -->
+            <form id="command-form" class="command-bar">
+              <label for="command-input" class="sr-only">Tulis perintah atau pengingat</label>
+              <input
+                id="command-input"
+                type="text"
+                class="command-input"
+                placeholder="Contoh: 'fokus 25 menit', 'ingetin tutup game 15 menit'"
+                autocomplete="off"
+              >
+              <button id="mic-btn" type="button" class="command-btn" aria-label="Perintah suara" title="Bicara ke DAMARTIFICIAL">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                  <line x1="12" y1="19" x2="12" y2="23"></line>
+                  <line x1="8" y1="23" x2="16" y2="23"></line>
+                </svg>
+              </button>
+              <button type="submit" class="command-btn is-send" aria-label="Kirim perintah" title="Kirim perintah">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="22" y1="2" x2="11" y2="13"></line>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+              </button>
+            </form>
+
+            <!-- Quick Prompt Chips -->
+            <div class="quick-chips" aria-label="Perintah cepat">
+              <button type="button" class="chip-btn" data-cmd="fokus 25 menit">Fokus 25 menit</button>
+              <button type="button" class="chip-btn" data-cmd="ingetin tutup game 15 menit">Ingetin tutup game 15m</button>
+              <button type="button" class="chip-btn" data-cmd="guard on">Aktifkan Guard</button>
+              <button type="button" class="chip-btn" data-cmd="lagi main game">Lagi main game</button>
+            </div>
+          </div>
+
+          <!-- Right Column Widgets -->
+          <aside class="side-col" aria-label="Panel pengingat dan log">
+            <div class="widget-card">
+              <div class="widget-head">
+                <h2 class="widget-title">Pengingat Aktif</h2>
+                <span id="card-reminder-meta" class="widget-tag">0 aktif</span>
+              </div>
+              <ul id="widget-reminder-preview" class="mini-list">
+                <li class="item-meta">Belum ada pengingat aktif.</li>
+              </ul>
+              <button id="card-reminder" type="button" class="btn btn-sm" style="width: 100%;">+ Pasang Pengingat</button>
+            </div>
+
+            <div class="widget-card">
+              <div class="widget-head">
+                <h2 class="widget-title">Catatan Fokus</h2>
+                <span class="widget-tag">Lokal</span>
+              </div>
+              <div class="mini-stats-grid">
+                <div>
+                  <div id="mini-stat-focus" class="mini-stat-num">0</div>
+                  <div class="item-meta">Menit</div>
+                </div>
+                <div>
+                  <div id="mini-stat-tasks" class="mini-stat-num">0</div>
+                  <div class="item-meta">Tugas</div>
+                </div>
+                <div>
+                  <div id="mini-stat-guard" class="mini-stat-num">0</div>
+                  <div class="item-meta">Guard</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="widget-card">
+              <div class="widget-head">
+                <h2 class="widget-title">Command Log</h2>
+                <span class="widget-tag">Sesi ini</span>
+              </div>
+              <ul id="command-log-list" class="mini-list">
+                <li class="item-meta">Belum ada perintah dijalankan.</li>
+              </ul>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- VIEW 2: REMINDERS -->
+      <section id="view-reminders" class="view-panel" aria-label="Daftar pengingat">
+        <div class="subview-card">
+          <div class="subview-header">
+            <div>
+              <h2 class="subview-title">Pengingat Anti-Lupa Waktu</h2>
+              <p class="subview-desc">Pasang pengingat sebelum buka game atau istirahat agar tidak kebablasan.</p>
+            </div>
+          </div>
+
+          <form id="reminder-form" class="inline-form">
+            <div class="field-group">
+              <label for="reminder-title-input" class="field-label">Pesan pengingat</label>
+              <input id="reminder-title-input" type="text" class="text-input" placeholder="Mis. Tutup game, lanjut kerjain tugas" required>
+            </div>
+            <div class="field-group" style="max-width: 140px; min-width: 110px;">
+              <label for="reminder-minutes-input" class="field-label">Menit lagi</label>
+              <input id="reminder-minutes-input" type="number" min="1" max="240" value="15" class="text-input" required>
+            </div>
+            <div class="field-group" style="flex: 0 0 auto; justify-content: flex-end;">
+              <button type="submit" class="btn btn-primary">Pasang Pengingat</button>
+            </div>
+          </form>
+
+          <p id="reminder-feedback" class="item-meta" aria-live="polite"></p>
+          <ul id="reminder-list" class="item-list"></ul>
+        </div>
+      </section>
+
+      <!-- VIEW 3: TASKS -->
+      <section id="view-tasks" class="view-panel" aria-label="Daftar tugas fokus">
+        <div class="subview-card">
+          <div class="subview-header">
+            <div>
+              <h2 class="subview-title">Target Tugas Hari Ini</h2>
+              <p class="subview-desc">Tentukan satu tugas utama untuk dikunci di layar utama agar tetap ingat tujuan.</p>
+            </div>
+          </div>
+
+          <form id="task-form" class="inline-form">
+            <div class="field-group">
+              <label for="task-input" class="field-label">Nama tugas</label>
+              <input id="task-input" type="text" class="text-input" placeholder="Mis. Selesaikan laporan praktikum" required>
+            </div>
+            <div class="field-group" style="flex: 0 0 auto; justify-content: flex-end;">
+              <button type="submit" class="btn btn-primary">Tambah Tugas</button>
+            </div>
+          </form>
+
+          <p id="task-feedback" class="item-meta" aria-live="polite"></p>
+          <ul id="task-list" class="item-list"></ul>
+        </div>
+      </section>
+
+      <!-- VIEW 4: ANTI-DISTRACTION GUARD -->
+      <section id="view-guard" class="view-panel" aria-label="Pengaturan penjaga fokus">
+        <div class="subview-card">
+          <div class="subview-header">
+            <div>
+              <h2 class="subview-title">Penjaga Fokus (Anti-Distraksi Game)</h2>
+              <p class="subview-desc">DAMARTIFICIAL akan menanyakan statusmu secara berkala supaya tidak lupa waktu saat tergoda membuka game.</p>
+            </div>
+          </div>
+
+          <div class="dialog-body">
+            <div class="toggle-row">
+              <div>
+                <strong>Aktifkan Check-in Berkala</strong>
+                <div class="item-meta">Kirim pengingat dan bunyi chime setiap interval tertentu.</div>
+              </div>
+              <input id="guard-enabled-checkbox" type="checkbox" aria-label="Aktifkan check-in berkala">
+            </div>
+
+            <div class="field-group">
+              <label for="guard-interval-select" class="field-label">Interval check-in</label>
+              <select id="guard-interval-select" class="select-input">
+                <option value="10">Setiap 10 menit</option>
+                <option value="15" selected>Setiap 15 menit</option>
+                <option value="25">Setiap 25 menit</option>
+                <option value="30">Setiap 30 menit</option>
+              </select>
+            </div>
+
+            <div class="inline-form" style="margin-bottom: 0;">
+              <button id="test-alert-btn" type="button" class="btn">Uji Bunyi &amp; Notifikasi</button>
+              <button id="request-notif-btn" type="button" class="btn">Izinkan Notifikasi Browser</button>
+            </div>
+            <p id="notif-permission-status" class="item-meta" aria-live="polite"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: STATS -->
+      <section id="view-stats" class="view-panel" aria-label="Statistik fokus">
+        <div class="subview-card">
+          <div class="subview-header">
+            <div>
+              <h2 class="subview-title">Catatan Fokus</h2>
+              <p class="subview-desc">Data tersimpan lokal di browser ini berdasarkan aktivitas nyatamu.</p>
+            </div>
+            <button id="reset-stats-btn" type="button" class="btn btn-sm btn-danger">Reset Catatan</button>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div id="stat-focus-minutes" class="stat-value">0</div>
+              <div class="stat-label">Menit Fokus Selesai</div>
+            </div>
+            <div class="stat-box">
+              <div id="stat-reminders-done" class="stat-value">0</div>
+              <div class="stat-label">Pengingat Terpicu</div>
+            </div>
+            <div class="stat-box">
+              <div id="stat-tasks-done" class="stat-value">0</div>
+              <div class="stat-label">Tugas Selesai</div>
+            </div>
+            <div class="stat-box">
+              <div id="stat-guard-saved" class="stat-value">0</div>
+              <div class="stat-label">Check-in Dijawab</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Settings Dialog -->
+  <dialog id="settings-dialog" class="hud-dialog" aria-labelledby="settings-title">
+    <div class="dialog-header">
+      <h2 id="settings-title" class="dialog-title">Pengaturan DAMARTIFICIAL</h2>
+      <button id="settings-close-btn" type="button" class="icon-btn" aria-label="Tutup pengaturan">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="dialog-body">
+      <div class="field-group">
+        <label for="focus-duration-input" class="field-label">Durasi default sesi fokus (menit)</label>
+        <input id="focus-duration-input" type="number" min="5" max="120" value="25" class="text-input">
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <strong>Suara Pengingat (Chime)</strong>
+          <div class="item-meta">Putar nada singkat saat timer atau pengingat selesai.</div>
+        </div>
+        <input id="settings-sound-checkbox" type="checkbox" checked aria-label="Suara pengingat">
+      </div>
+
+      <button id="settings-save-btn" type="button" class="btn btn-primary">Simpan Pengaturan</button>
+    </div>
+  </dialog>
+
+  <!-- Game Session Dialog -->
+  <dialog id="game-dialog" class="hud-dialog" aria-labelledby="game-dialog-title">
+    <div class="dialog-header">
+      <h2 id="game-dialog-title" class="dialog-title">Sesi Bermain</h2>
+      <button id="game-dialog-close-btn" type="button" class="icon-btn" aria-label="Tutup dialog sesi bermain">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="dialog-body">
+      <div id="game-checkin-step" hidden>
+        <p id="game-checkin-text" class="widget-desc" aria-live="polite">Masih ada tugas aktif, Sir. Tetap lanjut bermain?</p>
+        <div class="timer-actions">
+          <button id="game-checkin-continue" type="button" class="btn btn-primary btn-sm">Lanjut</button>
+          <button id="game-checkin-cancel" type="button" class="btn btn-sm">Batal</button>
+        </div>
+      </div>
+
+      <div id="game-duration-step" hidden>
+        <p class="widget-desc" aria-live="polite">Pilih durasi bermain, Sir Damar.</p>
+        <div class="timer-actions">
+          <button type="button" class="btn btn-primary btn-sm game-duration-btn" data-mins="15">15 menit</button>
+          <button type="button" class="btn btn-primary btn-sm game-duration-btn" data-mins="30">30 menit</button>
+          <button type="button" class="btn btn-primary btn-sm game-duration-btn" data-mins="60">60 menit</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
