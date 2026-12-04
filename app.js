@@ -8,6 +8,7 @@
       focusMinutes: 25,
       soundEnabled: true,
       ttsEnabled: true,
+      ttsVoiceURI: '',
       motionPaused: false,
       guardEnabled: false,
       guardIntervalMinutes: 15
@@ -107,6 +108,7 @@
   const focusDurationInput = document.getElementById('focus-duration-input');
   const settingsSoundCheckbox = document.getElementById('settings-sound-checkbox');
   const settingsTtsCheckbox = document.getElementById('settings-tts-checkbox');
+  const settingsVoiceSelect = document.getElementById('settings-voice-select');
   const testTtsBtn = document.getElementById('test-tts-btn');
   const ttsTestFeedback = document.getElementById('tts-test-feedback');
 
@@ -163,8 +165,12 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return structuredClone(defaultState);
       const parsed = JSON.parse(raw);
+      const mergedSettings = { ...defaultState.settings, ...(parsed.settings || {}) };
+      if (typeof mergedSettings.ttsVoiceURI !== 'string') {
+        mergedSettings.ttsVoiceURI = '';
+      }
       return {
-        settings: { ...defaultState.settings, ...(parsed.settings || {}) },
+        settings: mergedSettings,
         tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
         reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
         pinnedTaskId: parsed.pinnedTaskId || null,
@@ -312,6 +318,119 @@
     }
   }
 
+  function formatTextForSpeech(text) {
+    if (!text) return '';
+    return String(text)
+      .replace(/damartificial/gi, 'Damartifisial')
+      .replace(/\bstanding by\b/gi, 'stending bai')
+      .replace(/\bstandby\b/gi, 'stenbai')
+      .replace(/\bcheck-in\b/gi, 'cek in')
+      .replace(/\bsir\b/gi, 'Ser')
+      .replace(/\bguard\b/gi, 'Gard')
+      .replace(/\bgame\b/gi, 'geim');
+  }
+
+  function isIndonesianVoice(voice) {
+    if (!voice || typeof voice.lang !== 'string') return false;
+    if (!/^id([-_]|$)/i.test(voice.lang.trim())) return false;
+    if (/multilingual/i.test(voice.name || '')) return false;
+    return true;
+  }
+
+  function getVoiceSortRank(voice) {
+    const name = (voice && voice.name ? voice.name : '').toLowerCase();
+    if (name.includes('ardi')) return 0;
+    if (name.includes('gadis')) return 1;
+    return 2;
+  }
+
+  function selectPreferredVoice(voices, requestedURI) {
+    if (!Array.isArray(voices) || voices.length === 0) return null;
+
+    const idVoices = voices.filter(isIndonesianVoice);
+    if (idVoices.length === 0) {
+      return null;
+    }
+
+    if (requestedURI) {
+      const explicitVoice = idVoices.find((v) => v.voiceURI === requestedURI);
+      if (explicitVoice) return explicitVoice;
+    }
+
+    const ardiNatural = idVoices.find((v) => {
+      const name = (v.name || '').toLowerCase();
+      return name.includes('ardi') && (name.includes('natural') || name.includes('online'));
+    });
+    if (ardiNatural) return ardiNatural;
+
+    const otherNatural = idVoices.find((v) => {
+      const name = (v.name || '').toLowerCase();
+      return name.includes('natural') || name.includes('online') || name.includes('google');
+    });
+    if (otherNatural) return otherNatural;
+
+    return idVoices[0];
+  }
+
+  function populateVoiceOptions() {
+    if (!settingsVoiceSelect) return;
+    const previousSelection = settingsDialog && settingsDialog.open
+      ? settingsVoiceSelect.value
+      : (state.settings.ttsVoiceURI || '');
+
+    settingsVoiceSelect.innerHTML = '';
+    const autoOpt = document.createElement('option');
+    autoOpt.value = '';
+    autoOpt.textContent = 'Otomatis (Prioritas Suara Natural)';
+    settingsVoiceSelect.appendChild(autoOpt);
+
+    if (!('speechSynthesis' in window) || typeof window.speechSynthesis.getVoices !== 'function') {
+      settingsVoiceSelect.value = '';
+      return;
+    }
+
+    let rawVoices = [];
+    try {
+      const list = window.speechSynthesis.getVoices();
+      if (Array.isArray(list)) {
+        rawVoices = list;
+      }
+    } catch {
+      rawVoices = [];
+    }
+
+    if (rawVoices.length === 0) {
+      settingsVoiceSelect.value = '';
+      return;
+    }
+
+    const idVoices = rawVoices.filter(isIndonesianVoice).sort((a, b) => {
+      const rankDiff = getVoiceSortRank(a) - getVoiceSortRank(b);
+      if (rankDiff !== 0) return rankDiff;
+      return (a.name || '').localeCompare(b.name || '');
+    });
+
+    if (state.settings.ttsVoiceURI && !idVoices.some((v) => v.voiceURI === state.settings.ttsVoiceURI)) {
+      state.settings.ttsVoiceURI = '';
+      saveState();
+    }
+
+    if (idVoices.length === 0) {
+      settingsVoiceSelect.value = '';
+      return;
+    }
+
+    idVoices.forEach((voice) => {
+      const opt = document.createElement('option');
+      opt.value = voice.voiceURI;
+      opt.textContent = `${voice.name} (${voice.lang})`;
+      settingsVoiceSelect.appendChild(opt);
+    });
+
+    const hasPrev = idVoices.some((v) => v.voiceURI === previousSelection);
+    settingsVoiceSelect.value = hasPrev ? previousSelection : '';
+  }
+
   function speakTTS(text, options = {}) {
     if (!state.settings.soundEnabled || !state.settings.ttsEnabled) return;
     if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
@@ -319,18 +438,21 @@
 
     try {
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
+      const speechText = formatTextForSpeech(text);
+      const utterance = new SpeechSynthesisUtterance(speechText);
       utterance.lang = 'id-ID';
       utterance.rate = typeof options.rate === 'number' ? options.rate : 1.0;
       utterance.pitch = typeof options.pitch === 'number' ? options.pitch : 0.98;
 
-      const voices = window.speechSynthesis.getVoices();
-      if (Array.isArray(voices) && voices.length > 0) {
-        const idVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('id'))
-          || voices.find((v) => v.lang && v.lang.toLowerCase().includes('id'));
-        if (idVoice) {
-          utterance.voice = idVoice;
-        }
+      const voices = typeof window.speechSynthesis.getVoices === 'function'
+        ? window.speechSynthesis.getVoices()
+        : [];
+      const requestedURI = typeof options.voiceURI === 'string'
+        ? options.voiceURI
+        : state.settings.ttsVoiceURI;
+      const chosenVoice = selectPreferredVoice(voices, requestedURI);
+      if (chosenVoice) {
+        utterance.voice = chosenVoice;
       }
       window.speechSynthesis.speak(utterance);
     } catch {
@@ -1395,6 +1517,12 @@
     focusDurationInput.value = String(state.settings.focusMinutes);
     settingsSoundCheckbox.checked = state.settings.soundEnabled;
     settingsTtsCheckbox.checked = state.settings.ttsEnabled;
+    populateVoiceOptions();
+    if (settingsVoiceSelect) {
+      const targetURI = state.settings.ttsVoiceURI || '';
+      const hasOption = Array.from(settingsVoiceSelect.options).some((opt) => opt.value === targetURI);
+      settingsVoiceSelect.value = hasOption ? targetURI : '';
+    }
     ttsTestFeedback.textContent = '';
     settingsDialog.showModal();
   });
@@ -1418,7 +1546,9 @@
     const prevTts = state.settings.ttsEnabled;
     state.settings.soundEnabled = true;
     state.settings.ttsEnabled = true;
-    speakTTS('Sistem suara DAMARTIFICIAL siap mendampingi fokus Anda, Sir Damar.');
+    speakTTS('Halo Sir Damar. Sistem DAMARTIFICIAL siap menjaga fokus Anda dari distraksi game.', {
+      voiceURI: settingsVoiceSelect ? settingsVoiceSelect.value : ''
+    });
     state.settings.soundEnabled = prevSound;
     state.settings.ttsEnabled = prevTts;
     ttsTestFeedback.textContent = 'Memutar suara uji DAMARTIFICIAL...';
@@ -1429,6 +1559,7 @@
     state.settings.focusMinutes = newMins;
     state.settings.soundEnabled = settingsSoundCheckbox.checked;
     state.settings.ttsEnabled = settingsTtsCheckbox.checked;
+    state.settings.ttsVoiceURI = settingsVoiceSelect ? settingsVoiceSelect.value : '';
     saveState();
     if (!focusTimer.running) {
       focusTimer.totalSec = newMins * 60;
@@ -1628,6 +1759,18 @@
   });
 
   // Init
+  if ('speechSynthesis' in window) {
+    try {
+      if (typeof window.speechSynthesis.addEventListener === 'function') {
+        window.speechSynthesis.addEventListener('voiceschanged', populateVoiceOptions);
+      } else if ('onvoiceschanged' in window.speechSynthesis) {
+        window.speechSynthesis.onvoiceschanged = populateVoiceOptions;
+      }
+    } catch {
+      // Ignore unsupported speechSynthesis event listeners
+    }
+  }
+  populateVoiceOptions();
   updateClock();
   renderReminders();
   renderTasks();

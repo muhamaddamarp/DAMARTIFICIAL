@@ -471,10 +471,18 @@
           <strong>Suara Bicara (TTS)</strong>
           <div class="item-meta">Bacakan peringatan DAMARTIFICIAL dengan suara bahasa Indonesia.</div>
         </div>
-        <div class="tts-row-controls">
-          <button id="test-tts-btn" type="button" class="btn btn-sm">Uji Suara TTS</button>
-          <input id="settings-tts-checkbox" type="checkbox" checked aria-label="Suara bicara TTS">
-        </div>
+        <input id="settings-tts-checkbox" type="checkbox" checked aria-label="Suara bicara TTS">
+      </div>
+
+      <div class="field-group">
+        <label for="settings-voice-select" class="field-label">Suara TTS</label>
+        <select id="settings-voice-select" class="select-input">
+          <option value="">Otomatis (Prioritas Suara Natural)</option>
+        </select>
+      </div>
+
+      <div>
+        <button id="test-tts-btn" type="button" class="btn btn-sm">Uji Suara TTS</button>
       </div>
       <p id="tts-test-feedback" class="item-meta" aria-live="polite"></p>
 
