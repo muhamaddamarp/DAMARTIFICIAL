@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DAMARTIFICIAL | Personal Focus &amp; Reminder Assistant</title>
+  <link rel="icon" type="image/png" href="assets/DAMARTIFICIAL_LOGO.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -18,7 +19,7 @@
     <!-- Top Navigation Header -->
     <header class="hud-header">
       <div class="header-brand">
-        <span class="brand-mini-orb" aria-hidden="true"></span>
+        <span id="brand-logo-badge" class="brand-logo-badge" data-orb-state="standby" aria-hidden="true"><img src="assets/DAMARTIFICIAL_LOGO.png" alt="" class="brand-logo-img" width="18" height="18"></span>
         <span class="header-title">DAMARTIFICIAL</span>
         <div id="global-status-badge" class="status-badge" aria-live="polite">
           <span class="status-dot" aria-hidden="true"></span>
@@ -161,17 +162,35 @@
               <p id="live-date" class="live-date">Memuat tanggal...</p>
             </div>
 
-            <div id="core-stage" class="aurora-stage">
+            <div id="core-stage" class="aurora-stage" data-orb-state="standby">
               <div class="aurora-glow" aria-hidden="true"></div>
+              <div class="orb-lens-flare" aria-hidden="true"></div>
+              <canvas id="orb-particles-canvas" class="orb-particles-canvas" aria-hidden="true"></canvas>
+              <svg id="orb-hud-rings" class="orb-hud-rings" viewBox="0 0 320 320" aria-hidden="true">
+                <g class="hud-ring-outer-wrap">
+                  <g id="hud-ticks-group" class="hud-ring-group-cw">
+                    <circle class="hud-ring-hairline" cx="160" cy="160" r="153"></circle>
+                  </g>
+                </g>
+                <g class="hud-ring-group-ccw">
+                  <circle class="hud-ring-arc-outer" cx="160" cy="160" r="133"></circle>
+                  <circle class="hud-ring-arc-outer-thin" cx="160" cy="160" r="127"></circle>
+                </g>
+                <g class="hud-ring-group-cw-fast">
+                  <circle class="hud-ring-arc-mid" cx="160" cy="160" r="118"></circle>
+                </g>
+                <g id="hud-waveform-group" class="hud-ring-waveform"></g>
+                <circle class="hud-ring-inner-bright" cx="160" cy="160" r="93"></circle>
+                <circle class="hud-ring-inner" cx="160" cy="160" r="89"></circle>
+              </svg>
               <button id="orb-trigger-btn" type="button" class="aurora-orb" aria-label="Mulai atau jeda sesi fokus">
-                <span class="aurora-orb-sheen" aria-hidden="true"></span>
                 <img src="assets/DAMARTIFICIAL_LOGO.png" alt="Logo DAMARTIFICIAL" class="core-logo-img" width="112"
                   height="60" fetchpriority="high">
               </button>
             </div>
 
             <div class="core-status-block" aria-live="polite">
-              <p id="core-status-text" class="core-status-text">Standing by</p>
+              <p id="core-status-text" class="core-status-text">Mode Siaga</p>
               <p id="core-substatus" class="core-substatus">Klik orb atau ketik perintah di bawah untuk mulai fokus.</p>
               <div id="timer-actions" class="timer-actions" hidden>
                 <button id="timer-pause-btn" type="button" class="btn btn-sm">Jeda</button>

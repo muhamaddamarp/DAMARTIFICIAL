@@ -61,12 +61,16 @@
   const viewPanels = document.querySelectorAll('.view-panel');
   const globalStatusBadge = document.getElementById('global-status-badge');
   const globalStatusText = document.getElementById('global-status-text');
+  const brandLogoBadge = document.getElementById('brand-logo-badge');
 
   const greetingText = document.getElementById('greeting-text');
   const liveClock = document.getElementById('live-clock');
   const liveDate = document.getElementById('live-date');
 
   const coreStage = document.getElementById('core-stage');
+  const orbParticlesCanvas = document.getElementById('orb-particles-canvas');
+  const hudTicksGroup = document.getElementById('hud-ticks-group');
+  const hudWaveformGroup = document.getElementById('hud-waveform-group');
   const orbTriggerBtn = document.getElementById('orb-trigger-btn');
   const coreStatusText = document.getElementById('core-status-text');
   const coreSubstatus = document.getElementById('core-substatus');
@@ -483,6 +487,7 @@
     alertBanner.hidden = false;
     globalStatusBadge.classList.add('is-alert');
     globalStatusText.textContent = 'Perhatian';
+    syncOrbState();
     setSubstatusNotice(message, 6000);
     playChime();
     sendBrowserNotification('DAMARTIFICIAL', message);
@@ -616,6 +621,250 @@
     return Math.max(0, Math.ceil((state.gameSession.endAt - Date.now()) / 1000));
   }
 
+  const ORB_PARTICLE_COUNT = 320;
+  const ORB_STATE_THEMES = {
+    standby: { primary: '46, 230, 255', secondary: '16, 108, 133', speed: 0.24 },
+    focus: { primary: '0, 242, 255', secondary: '56, 168, 255', speed: 0.72 },
+    game: { primary: '255, 184, 77', secondary: '255, 122, 41', speed: 0.48 },
+    alert: { primary: '255, 95, 109', secondary: '255, 42, 68', speed: 1.05 }
+  };
+
+  const ORB_ELLIPSES = [
+    { rxRatio: 0.445, ryRatio: 0.145, tilt: -0.36, speedMul: 0.42, useSecondary: false },
+    { rxRatio: 0.43, ryRatio: 0.17, tilt: 0.34, speedMul: -0.31, useSecondary: true },
+    { rxRatio: 0.455, ryRatio: 0.125, tilt: 1.08, speedMul: 0.24, useSecondary: false }
+  ];
+
+  const prefersReducedMotionQuery = typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : null;
+
+  let orbParticlesCtx = null;
+  let orbParticlesList = [];
+  let orbCanvasSize = 340;
+  let orbRafId = null;
+  let orbLastFrameTime = 0;
+  let orbYaw = 0;
+  let orbPitch = 0.28;
+
+  function buildOrbHudSvg() {
+    const svgNs = 'http://www.w3.org/2000/svg';
+    const cx = 160;
+    const cy = 160;
+
+    if (hudTicksGroup && hudTicksGroup.dataset.built !== '1') {
+      const tickCount = 144;
+      for (let i = 0; i < tickCount; i += 1) {
+        const angle = (i / tickCount) * Math.PI * 2;
+        const isMajor = i % 6 === 0; // Every 15 degrees
+        const rInner = isMajor ? 138 : 141.5;
+        const rOuter = isMajor ? 150 : 148;
+        const line = document.createElementNS(svgNs, 'line');
+        line.setAttribute('x1', (cx + Math.cos(angle) * rInner).toFixed(2));
+        line.setAttribute('y1', (cy + Math.sin(angle) * rInner).toFixed(2));
+        line.setAttribute('x2', (cx + Math.cos(angle) * rOuter).toFixed(2));
+        line.setAttribute('y2', (cy + Math.sin(angle) * rOuter).toFixed(2));
+        line.setAttribute('class', isMajor ? 'hud-tick-major' : 'hud-tick-minor');
+        hudTicksGroup.appendChild(line);
+      }
+      hudTicksGroup.dataset.built = '1';
+    }
+
+    if (hudWaveformGroup && hudWaveformGroup.dataset.built !== '1') {
+      const barCount = 84;
+      for (let i = 0; i < barCount; i += 1) {
+        const angle = (i / barCount) * Math.PI * 2;
+        const wave = Math.abs(Math.sin(i * 0.55) * 0.6 + Math.cos(i * 1.15) * 0.4);
+        const barLen = 3.5 + wave * 12;
+        const rInner = 98;
+        const rOuter = rInner + barLen;
+        const line = document.createElementNS(svgNs, 'line');
+        line.setAttribute('x1', (cx + Math.cos(angle) * rInner).toFixed(2));
+        line.setAttribute('y1', (cy + Math.sin(angle) * rInner).toFixed(2));
+        line.setAttribute('x2', (cx + Math.cos(angle) * rOuter).toFixed(2));
+        line.setAttribute('y2', (cy + Math.sin(angle) * rOuter).toFixed(2));
+        line.setAttribute('class', 'hud-waveform-bar');
+        line.setAttribute('opacity', (0.38 + wave * 0.57).toFixed(2));
+        hudWaveformGroup.appendChild(line);
+      }
+      hudWaveformGroup.dataset.built = '1';
+    }
+  }
+
+  function initOrbParticlesData() {
+    orbParticlesList = [];
+    for (let i = 0; i < ORB_PARTICLE_COUNT; i += 1) {
+      const theta = Math.random() * Math.PI * 2;
+      const u = Math.random() * 2 - 1;
+      const phi = Math.acos(u);
+      const sinPhi = Math.sin(phi);
+      orbParticlesList.push({
+        ux: sinPhi * Math.cos(theta),
+        uy: Math.cos(phi),
+        uz: sinPhi * Math.sin(theta),
+        radiusRatio: 0.35 + Math.random() * 0.068,
+        sizeBase: 0.65 + Math.random() * 0.85,
+        alphaBase: 0.25 + Math.random() * 0.65,
+        phase: Math.random() * Math.PI * 2,
+        useSecondary: i % 3 === 0
+      });
+    }
+  }
+
+  function resizeOrbCanvas() {
+    if (!orbParticlesCanvas || !coreStage) return;
+    if (!orbParticlesCtx && typeof orbParticlesCanvas.getContext === 'function') {
+      orbParticlesCtx = orbParticlesCanvas.getContext('2d');
+    }
+    if (!orbParticlesCtx) return;
+
+    const rect = orbParticlesCanvas.getBoundingClientRect();
+    const fallbackSize = window.innerWidth <= 640 ? 260 : 340;
+    const cssSize = Math.max(220, Math.round(rect.width || fallbackSize));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    orbCanvasSize = cssSize;
+    orbParticlesCanvas.width = Math.round(cssSize * dpr);
+    orbParticlesCanvas.height = Math.round(cssSize * dpr);
+    orbParticlesCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawOrbParticles(0);
+  }
+
+  function drawOrbParticles(dtSec) {
+    if (!orbParticlesCtx || orbParticlesList.length === 0) return;
+    const stateKey = (coreStage && coreStage.dataset.orbState) || 'standby';
+    const theme = ORB_STATE_THEMES[stateKey] || ORB_STATE_THEMES.standby;
+    const size = orbCanvasSize;
+    const cx = size / 2;
+    const cy = size / 2;
+    const nowSec = performance.now() * 0.001;
+
+    if (dtSec > 0) {
+      orbYaw += theme.speed * dtSec;
+      orbPitch = 0.26 + Math.sin(nowSec * 0.45) * 0.14;
+    }
+
+    const cosY = Math.cos(orbYaw);
+    const sinY = Math.sin(orbYaw);
+    const cosX = Math.cos(orbPitch);
+    const sinX = Math.sin(orbPitch);
+
+    orbParticlesCtx.globalCompositeOperation = 'source-over';
+    orbParticlesCtx.clearRect(0, 0, size, size);
+    orbParticlesCtx.globalCompositeOperation = 'lighter';
+
+    // Draw 3 tilted elliptical outer orbit paths
+    for (let eIdx = 0; eIdx < ORB_ELLIPSES.length; eIdx += 1) {
+      const orbit = ORB_ELLIPSES[eIdx];
+      const rgb = orbit.useSecondary ? theme.secondary : theme.primary;
+      const rot = orbit.tilt + orbYaw * orbit.speedMul;
+      orbParticlesCtx.save();
+      orbParticlesCtx.translate(cx, cy);
+      orbParticlesCtx.rotate(rot);
+      orbParticlesCtx.beginPath();
+      orbParticlesCtx.ellipse(0, 0, size * orbit.rxRatio, size * orbit.ryRatio, 0, 0, Math.PI * 2);
+      orbParticlesCtx.strokeStyle = `rgba(${rgb}, ${stateKey === 'focus' || stateKey === 'alert' ? 0.42 : 0.26})`;
+      orbParticlesCtx.lineWidth = 0.9;
+      orbParticlesCtx.stroke();
+      orbParticlesCtx.restore();
+    }
+
+    // Project 320 3D spherical shell particles to 2D with depth-based size & opacity
+    for (let i = 0; i < orbParticlesList.length; i += 1) {
+      const p = orbParticlesList[i];
+      const x1 = p.ux * cosY - p.uz * sinY;
+      const z1 = p.ux * sinY + p.uz * cosY;
+      const y2 = p.uy * cosX - z1 * sinX;
+      const z2 = p.uy * sinX + z1 * cosX;
+
+      const depthNorm = (z2 + 1) * 0.5; // 0 (back) -> 1 (front)
+      const perspective = 1 / (1 - z2 * 0.22);
+      const wobble = stateKey === 'alert'
+        ? Math.sin(nowSec * 9 + p.phase) * 1.4
+        : Math.sin(nowSec * 1.6 + p.phase) * 0.7;
+      const radius = size * p.radiusRatio + wobble;
+      const x2d = cx + x1 * radius * perspective;
+      const y2d = cy + y2 * radius * perspective;
+
+      const dotSize = Math.max(0.6, Math.min(2.0, p.sizeBase * (0.65 + depthNorm * 0.75)));
+      const twinkle = 0.72 + 0.28 * Math.sin(nowSec * 2.2 + p.phase);
+      const alpha = Math.min(0.95, p.alphaBase * (0.28 + depthNorm * 0.72) * twinkle);
+      const rgb = p.useSecondary ? theme.secondary : theme.primary;
+
+      orbParticlesCtx.fillStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`;
+      orbParticlesCtx.beginPath();
+      orbParticlesCtx.arc(x2d, y2d, dotSize, 0, Math.PI * 2);
+      orbParticlesCtx.fill();
+    }
+  }
+
+  function shouldAnimateOrbParticles() {
+    if (!orbParticlesCtx) return false;
+    if (state.settings.motionPaused) return false;
+    if (document.hidden) return false;
+    if (prefersReducedMotionQuery && prefersReducedMotionQuery.matches) return false;
+    return true;
+  }
+
+  function stepOrbParticles(timestamp) {
+    if (!shouldAnimateOrbParticles()) {
+      orbRafId = null;
+      orbLastFrameTime = 0;
+      return;
+    }
+    const dtSec = orbLastFrameTime ? Math.min(0.05, (timestamp - orbLastFrameTime) / 1000) : 0.016;
+    orbLastFrameTime = timestamp;
+    drawOrbParticles(dtSec);
+    orbRafId = requestAnimationFrame(stepOrbParticles);
+  }
+
+  function syncOrbParticlesAnimation() {
+    if (!orbParticlesCanvas) return;
+    if (!orbParticlesCtx && typeof orbParticlesCanvas.getContext === 'function') {
+      orbParticlesCtx = orbParticlesCanvas.getContext('2d');
+      if (orbParticlesList.length === 0) {
+        initOrbParticlesData();
+      }
+      resizeOrbCanvas();
+    }
+
+    if (!shouldAnimateOrbParticles()) {
+      if (orbRafId !== null) {
+        cancelAnimationFrame(orbRafId);
+        orbRafId = null;
+      }
+      orbLastFrameTime = 0;
+      drawOrbParticles(0);
+      return;
+    }
+
+    if (orbRafId === null) {
+      orbLastFrameTime = performance.now();
+      orbRafId = requestAnimationFrame(stepOrbParticles);
+    }
+  }
+
+  function getOrbState() {
+    if (alertBanner && !alertBanner.hidden) return 'alert';
+    if (focusTimer.running) return 'focus';
+    if (isGameSessionActive()) return 'game';
+    return 'standby';
+  }
+
+  function syncOrbState() {
+    const nextState = getOrbState();
+    if (coreStage && coreStage.dataset.orbState !== nextState) {
+      coreStage.dataset.orbState = nextState;
+      if (orbRafId === null) {
+        drawOrbParticles(0);
+      }
+    }
+    if (brandLogoBadge && brandLogoBadge.dataset.orbState !== nextState) {
+      brandLogoBadge.dataset.orbState = nextState;
+    }
+    return nextState;
+  }
+
   function updateHeaderAndCoreUI() {
     const pinned = getPinnedTask();
     const hasActiveNotice = Date.now() < substatusNoticeUntil;
@@ -682,7 +931,7 @@
       globalStatusBadge.classList.remove('is-active');
       globalStatusText.textContent = state.settings.guardEnabled ? 'Guard Aktif' : 'Standby';
       coreStage.classList.remove('is-running');
-      coreStatusText.textContent = 'Standing by';
+      coreStatusText.textContent = 'Mode Siaga';
       coreSubstatus.textContent = hasActiveNotice
         ? substatusNotice
         : (pinned ? `Target terkunci: ${pinned.title}` : 'Klik orb atau ketik perintah di bawah untuk mulai fokus.');
@@ -713,6 +962,8 @@
       : (openTasksCount > 0 ? `${openTasksCount} tugas menunggu dikerjakan.` : 'Belum ada tugas dikunci.');
 
     coreStage.classList.toggle('is-paused', state.settings.motionPaused);
+    syncOrbState();
+    syncOrbParticlesAnimation();
     motionToggleBtn.setAttribute('aria-pressed', String(state.settings.motionPaused));
     motionToggleBtn.setAttribute(
       'aria-label',
@@ -1642,7 +1893,22 @@
     } else {
       handleReturn();
     }
+    syncOrbParticlesAnimation();
   });
+
+  window.addEventListener('resize', resizeOrbCanvas);
+
+  if (prefersReducedMotionQuery) {
+    try {
+      if (typeof prefersReducedMotionQuery.addEventListener === 'function') {
+        prefersReducedMotionQuery.addEventListener('change', syncOrbParticlesAnimation);
+      } else if (typeof prefersReducedMotionQuery.addListener === 'function') {
+        prefersReducedMotionQuery.addListener(syncOrbParticlesAnimation);
+      }
+    } catch {
+      // Ignore unsupported matchMedia listener
+    }
+  }
 
   window.addEventListener('blur', markAway);
   window.addEventListener('focus', handleReturn);
@@ -1770,6 +2036,7 @@
       // Ignore unsupported speechSynthesis event listeners
     }
   }
+  buildOrbHudSvg();
   populateVoiceOptions();
   updateClock();
   renderReminders();

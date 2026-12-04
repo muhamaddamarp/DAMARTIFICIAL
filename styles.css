@@ -114,13 +114,52 @@ input:disabled {
   gap: 10px;
 }
 
-.brand-mini-orb {
-  width: 18px;
-  height: 18px;
+.brand-logo-badge {
+  --brand-accent: #2ee6ff;
+  --brand-rgb: 46, 230, 255;
+
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #a8f8ff, #2ee6ff 45%, #0c4d61 100%);
-  box-shadow: 0 0 10px rgba(46, 230, 255, 0.55);
+  background: rgba(6, 13, 20, 0.88);
+  border: 1.5px solid var(--brand-accent, #2ee6ff);
+  box-shadow:
+    0 0 10px rgba(var(--brand-rgb, 46, 230, 255), 0.35),
+    inset 0 0 8px rgba(var(--brand-rgb, 46, 230, 255), 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  transition: border-color 0.4s ease, box-shadow 0.4s ease;
+}
+
+.brand-logo-badge[data-orb-state="standby"] {
+  --brand-accent: #2ee6ff;
+  --brand-rgb: 46, 230, 255;
+}
+
+.brand-logo-badge[data-orb-state="focus"] {
+  --brand-accent: #00f2ff;
+  --brand-rgb: 0, 242, 255;
+}
+
+.brand-logo-badge[data-orb-state="game"] {
+  --brand-accent: #ffb84d;
+  --brand-rgb: 255, 184, 77;
+}
+
+.brand-logo-badge[data-orb-state="alert"] {
+  --brand-accent: #ff5f6d;
+  --brand-rgb: 255, 95, 109;
+}
+
+.brand-logo-img {
+  height: 15px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+  filter: brightness(1.1) drop-shadow(0 0 4px var(--brand-accent, #2ee6ff));
+  transition: filter 0.4s ease;
 }
 
 .header-title {
@@ -405,79 +444,302 @@ input:disabled {
   color: var(--text-muted);
 }
 
-/* Aurora Gradient Sphere + Logo */
+/* Live HUD Orb + Hollow Hologram Core + Rings + Particles */
 .aurora-stage {
+  --orb-rgb: 46, 230, 255;
+  --orb-primary: #2ee6ff;
+  --orb-secondary: #106c85;
+  --orb-glow: rgba(46, 230, 255, 0.34);
+  --orb-glow-strong: rgba(46, 230, 255, 0.56);
+  --orb-flare-opacity: 0.45;
+  --orb-ring-speed: 28s;
+  --orb-ring-reverse-speed: 20s;
+  --orb-ring-fast-speed: 14s;
+  --orb-waveform-speed: 36s;
+  --orb-waveform-pulse-speed: 4.5s;
+  --orb-waveform-opacity: 0.68;
+  --orb-pulse-speed: 5.5s;
+
   position: relative;
-  width: 220px;
-  height: 220px;
+  width: 250px;
+  height: 250px;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 8px 0 14px;
+  flex-shrink: 0;
+}
+
+.aurora-stage[data-orb-state="standby"] {
+  --orb-rgb: 46, 230, 255;
+  --orb-primary: #2ee6ff;
+  --orb-secondary: #106c85;
+  --orb-glow: rgba(46, 230, 255, 0.3);
+  --orb-glow-strong: rgba(46, 230, 255, 0.5);
+  --orb-flare-opacity: 0.45;
+  --orb-ring-speed: 28s;
+  --orb-ring-reverse-speed: 21s;
+  --orb-ring-fast-speed: 15s;
+  --orb-waveform-speed: 38s;
+  --orb-waveform-pulse-speed: 4.8s;
+  --orb-waveform-opacity: 0.62;
+  --orb-pulse-speed: 5.5s;
+}
+
+.aurora-stage[data-orb-state="focus"] {
+  --orb-rgb: 0, 242, 255;
+  --orb-primary: #00f2ff;
+  --orb-secondary: #38a8ff;
+  --orb-glow: rgba(0, 242, 255, 0.44);
+  --orb-glow-strong: rgba(56, 168, 255, 0.72);
+  --orb-flare-opacity: 0.8;
+  --orb-ring-speed: 12s;
+  --orb-ring-reverse-speed: 9s;
+  --orb-ring-fast-speed: 6.5s;
+  --orb-waveform-speed: 18s;
+  --orb-waveform-pulse-speed: 1.6s;
+  --orb-waveform-opacity: 0.94;
+  --orb-pulse-speed: 3s;
+}
+
+.aurora-stage[data-orb-state="game"] {
+  --orb-rgb: 255, 184, 77;
+  --orb-primary: #ffb84d;
+  --orb-secondary: #ff7a29;
+  --orb-glow: rgba(255, 184, 77, 0.38);
+  --orb-glow-strong: rgba(255, 122, 41, 0.62);
+  --orb-flare-opacity: 0.58;
+  --orb-ring-speed: 16s;
+  --orb-ring-reverse-speed: 13s;
+  --orb-ring-fast-speed: 9.5s;
+  --orb-waveform-speed: 24s;
+  --orb-waveform-pulse-speed: 2.2s;
+  --orb-waveform-opacity: 0.78;
+  --orb-pulse-speed: 2.2s;
+}
+
+.aurora-stage[data-orb-state="alert"] {
+  --orb-rgb: 255, 95, 109;
+  --orb-primary: #ff5f6d;
+  --orb-secondary: #ff2a44;
+  --orb-glow: rgba(255, 95, 109, 0.48);
+  --orb-glow-strong: rgba(255, 42, 68, 0.78);
+  --orb-flare-opacity: 0.82;
+  --orb-ring-speed: 8s;
+  --orb-ring-reverse-speed: 6s;
+  --orb-ring-fast-speed: 4.2s;
+  --orb-waveform-speed: 12s;
+  --orb-waveform-pulse-speed: 0.85s;
+  --orb-waveform-opacity: 0.96;
+  --orb-pulse-speed: 0.95s;
 }
 
 .aurora-glow {
   position: absolute;
-  inset: -28px;
+  inset: -22px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(46, 230, 255, 0.28) 0%, rgba(16, 108, 133, 0.16) 45%, transparent 72%);
-  filter: blur(18px);
+  background: radial-gradient(circle, rgba(var(--orb-rgb), 0.28) 0%, transparent 70%);
+  filter: blur(20px);
   pointer-events: none;
-  animation: auroraBreathe 6s ease-in-out infinite alternate;
+  z-index: 0;
+  transition: background 0.4s ease;
+  animation: auroraBreathe var(--orb-pulse-speed) ease-in-out infinite alternate;
+}
+
+.orb-lens-flare {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 440px;
+  max-width: 92vw;
+  height: 2px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, var(--orb-primary) 26%, #ffffff 50%, var(--orb-primary) 74%, transparent 100%);
+  box-shadow:
+    0 0 8px var(--orb-primary),
+    0 0 22px rgba(var(--orb-rgb), 0.55);
+  opacity: var(--orb-flare-opacity);
+  transition: opacity 0.4s ease, background 0.4s ease, box-shadow 0.4s ease;
+}
+
+.orb-particles-canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 340px;
+  height: 340px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.orb-hud-rings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  overflow: visible;
+}
+
+.orb-hud-rings circle,
+.orb-hud-rings line {
+  fill: none;
+  transition: stroke 0.4s ease, opacity 0.4s ease;
+}
+
+.hud-ring-outer-wrap,
+.hud-ring-group-cw,
+.hud-ring-group-ccw,
+.hud-ring-group-cw-fast,
+.hud-ring-waveform {
+  transform-origin: 160px 160px;
+}
+
+.hud-ring-group-cw {
+  animation: auroraSpin var(--orb-ring-speed) linear infinite;
+}
+
+.hud-ring-group-ccw {
+  animation: auroraSpinReverse var(--orb-ring-reverse-speed) linear infinite;
+}
+
+.hud-ring-group-cw-fast {
+  animation: auroraSpin var(--orb-ring-fast-speed) linear infinite;
+}
+
+.hud-ring-waveform {
+  opacity: var(--orb-waveform-opacity);
+  animation:
+    auroraSpinReverse var(--orb-waveform-speed) linear infinite,
+    hudWaveformPulse var(--orb-waveform-pulse-speed) ease-in-out infinite alternate;
+}
+
+.aurora-stage[data-orb-state="alert"] .hud-ring-outer-wrap {
+  animation: orbAlertJitter 0.26s steps(2, end) infinite;
+}
+
+.hud-ring-hairline {
+  stroke: var(--orb-secondary);
+  stroke-width: 1;
+  stroke-dasharray: 52 16 14 16;
+  opacity: 0.6;
+}
+
+.hud-tick-minor {
+  stroke: var(--orb-secondary);
+  stroke-width: 1;
+  opacity: 0.62;
+}
+
+.hud-tick-major {
+  stroke: var(--orb-primary);
+  stroke-width: 1.6;
+  opacity: 0.92;
+}
+
+.hud-ring-arc-outer {
+  stroke: var(--orb-primary);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: 82 28 36 22 54 32;
+  opacity: 0.88;
+}
+
+.hud-ring-arc-outer-thin {
+  stroke: var(--orb-secondary);
+  stroke-width: 1.1;
+  stroke-dasharray: 44 20 18 28 66 18;
+  opacity: 0.72;
+}
+
+.hud-ring-arc-mid {
+  stroke: var(--orb-primary);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-dasharray: 52 18 16 24 38 18;
+  opacity: 0.82;
+}
+
+.hud-waveform-bar {
+  stroke: var(--orb-primary);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.hud-ring-inner-bright {
+  stroke: var(--orb-primary);
+  stroke-width: 1.4;
+  opacity: 0.9;
+}
+
+.hud-ring-inner {
+  stroke: #ffffff;
+  stroke-width: 0.9;
+  opacity: 0.55;
 }
 
 .aurora-orb {
   position: relative;
-  width: 168px;
-  height: 168px;
+  z-index: 2;
+  width: 136px;
+  height: 136px;
   border-radius: 50%;
-  border: 1px solid rgba(110, 235, 255, 0.45);
+  border: 2px solid var(--orb-primary);
   background:
-    radial-gradient(circle at 38% 32%, rgba(122, 244, 255, 0.72) 0%, rgba(28, 168, 201, 0.55) 36%, rgba(10, 44, 61, 0.92) 76%, #050a0f 100%);
+    radial-gradient(circle, rgba(4, 12, 20, 0.88) 0%, rgba(5, 16, 26, 0.72) 60%, rgba(var(--orb-rgb), 0.16) 100%);
   box-shadow:
-    inset 0 0 28px rgba(46, 230, 255, 0.35),
-    0 0 36px rgba(46, 230, 255, 0.28);
+    inset 0 0 18px rgba(var(--orb-rgb), 0.45),
+    inset 0 0 38px rgba(var(--orb-rgb), 0.18),
+    0 0 12px var(--orb-primary),
+    0 0 28px rgba(var(--orb-rgb), 0.55),
+    0 0 54px rgba(var(--orb-rgb), 0.24);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.4s ease, border-color 0.4s ease, background 0.4s ease;
 }
 
 .aurora-orb:hover {
   transform: scale(1.03);
   box-shadow:
-    inset 0 0 32px rgba(46, 230, 255, 0.5),
-    0 0 46px rgba(46, 230, 255, 0.42);
-}
-
-.aurora-orb-sheen {
-  position: absolute;
-  inset: -20%;
-  background: conic-gradient(from 0deg, transparent 0deg, rgba(46, 230, 255, 0.28) 90deg, transparent 180deg, rgba(16, 108, 133, 0.32) 270deg, transparent 360deg);
-  animation: auroraSpin 14s linear infinite;
-  pointer-events: none;
+    inset 0 0 22px rgba(var(--orb-rgb), 0.6),
+    inset 0 0 44px rgba(var(--orb-rgb), 0.26),
+    0 0 16px var(--orb-primary),
+    0 0 36px rgba(var(--orb-rgb), 0.7),
+    0 0 64px rgba(var(--orb-rgb), 0.34);
 }
 
 .aurora-stage.is-running .aurora-orb {
-  border-color: var(--accent);
   box-shadow:
-    inset 0 0 36px rgba(46, 230, 255, 0.55),
-    0 0 54px rgba(46, 230, 255, 0.5);
+    inset 0 0 24px rgba(var(--orb-rgb), 0.62),
+    inset 0 0 46px rgba(var(--orb-rgb), 0.28),
+    0 0 16px var(--orb-primary),
+    0 0 38px rgba(var(--orb-rgb), 0.72),
+    0 0 68px rgba(var(--orb-rgb), 0.36);
 }
 
 .aurora-stage.is-paused .aurora-glow,
-.aurora-stage.is-paused .aurora-orb-sheen {
-  animation-play-state: paused;
+.aurora-stage.is-paused .hud-ring-group-cw,
+.aurora-stage.is-paused .hud-ring-group-ccw,
+.aurora-stage.is-paused .hud-ring-group-cw-fast,
+.aurora-stage.is-paused .hud-ring-waveform,
+.aurora-stage.is-paused .hud-ring-outer-wrap {
+  animation-play-state: paused !important;
 }
 
 @keyframes auroraBreathe {
   0% {
     transform: scale(0.95);
-    opacity: 0.75;
+    opacity: 0.72;
   }
   100% {
-    transform: scale(1.06);
+    transform: scale(1.07);
     opacity: 1;
   }
 }
@@ -488,14 +750,51 @@ input:disabled {
   }
 }
 
+@keyframes auroraSpinReverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes hudWaveformPulse {
+  0% {
+    transform: scale(0.985);
+    opacity: calc(var(--orb-waveform-opacity) * 0.8);
+  }
+  100% {
+    transform: scale(1.025);
+    opacity: var(--orb-waveform-opacity);
+  }
+}
+
+@keyframes orbAlertJitter {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  25% {
+    transform: translate(1.2px, -0.8px) scale(1.012);
+  }
+  50% {
+    transform: translate(-1.2px, 0.8px) scale(0.992);
+  }
+  75% {
+    transform: translate(0.8px, 1px) scale(1.01);
+  }
+  100% {
+    transform: translate(-0.8px, -1px) scale(1);
+  }
+}
+
 .core-logo-img {
   position: relative;
   z-index: 2;
-  width: 96px;
-  height: 52px;
+  width: 82px;
+  height: 44px;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 0 12px rgba(5, 10, 15, 0.65)) drop-shadow(0 0 10px rgba(46, 230, 255, 0.8));
+  pointer-events: none;
+  filter: brightness(1.15) drop-shadow(0 0 6px #ffffff) drop-shadow(0 0 16px var(--orb-primary));
+  transition: filter 0.4s ease;
 }
 
 .core-status-block {
@@ -1161,13 +1460,27 @@ dialog.hud-dialog::backdrop {
   }
 
   .aurora-stage {
-    width: 184px;
-    height: 184px;
+    width: 200px;
+    height: 200px;
+  }
+
+  .orb-particles-canvas {
+    width: 260px;
+    height: 260px;
+  }
+
+  .orb-lens-flare {
+    width: 300px;
   }
 
   .aurora-orb {
-    width: 148px;
-    height: 148px;
+    width: 110px;
+    height: 110px;
+  }
+
+  .core-logo-img {
+    width: 66px;
+    height: 36px;
   }
 
   .alert-banner {
@@ -1207,7 +1520,11 @@ dialog.hud-dialog::backdrop {
 
 @media (prefers-reduced-motion: reduce) {
   .aurora-glow,
-  .aurora-orb-sheen {
+  .hud-ring-group-cw,
+  .hud-ring-group-ccw,
+  .hud-ring-group-cw-fast,
+  .hud-ring-waveform,
+  .hud-ring-outer-wrap {
     animation: none !important;
   }
 }
