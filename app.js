@@ -7,6 +7,7 @@
     settings: {
       focusMinutes: 25,
       soundEnabled: true,
+      ttsEnabled: true,
       motionPaused: false,
       guardEnabled: false,
       guardIntervalMinutes: 15
@@ -15,8 +16,10 @@
     reminders: [],
     pinnedTaskId: null,
     gameSession: null,
+    dailyHistory: {},
     stats: {
       focusMinutes: 0,
+      gameMinutes: 0,
       remindersTriggered: 0,
       tasksDone: 0,
       guardSaved: 0
@@ -34,6 +37,8 @@
   };
 
   let guardTimerId = null;
+  let escalationTimerId = null;
+  let escalationLevel = 0;
   let activeAlertContext = null;
   let substatusNotice = '';
   let substatusNoticeUntil = 0;
@@ -48,6 +53,7 @@
   const GUARD_SHORT_AWAY_MS = 45 * 1000;
   const GUARD_LONG_AWAY_MS = 3 * 60 * 1000;
   const GUARD_COOLDOWN_MS = 2 * 60 * 1000;
+  const ESCALATION_INTERVAL_MS = 2 * 60 * 1000;
 
   // DOM Elements
   const navButtons = document.querySelectorAll('.nav-btn');
@@ -100,6 +106,9 @@
   const settingsSaveBtn = document.getElementById('settings-save-btn');
   const focusDurationInput = document.getElementById('focus-duration-input');
   const settingsSoundCheckbox = document.getElementById('settings-sound-checkbox');
+  const settingsTtsCheckbox = document.getElementById('settings-tts-checkbox');
+  const testTtsBtn = document.getElementById('test-tts-btn');
+  const ttsTestFeedback = document.getElementById('tts-test-feedback');
 
   const alertBanner = document.getElementById('alert-banner');
   const alertBannerText = document.getElementById('alert-banner-text');
@@ -124,9 +133,16 @@
   const notifPermissionStatus = document.getElementById('notif-permission-status');
 
   const statFocusMinutes = document.getElementById('stat-focus-minutes');
+  const statGameMinutes = document.getElementById('stat-game-minutes');
   const statRemindersDone = document.getElementById('stat-reminders-done');
   const statTasksDone = document.getElementById('stat-tasks-done');
   const statGuardSaved = document.getElementById('stat-guard-saved');
+  const todayFocusMin = document.getElementById('today-focus-min');
+  const todayGameMin = document.getElementById('today-game-min');
+  const todayFocusRatio = document.getElementById('today-focus-ratio');
+  const todayRatioFocus = document.getElementById('today-ratio-focus');
+  const todayRatioGame = document.getElementById('today-ratio-game');
+  const weeklyChart = document.getElementById('weekly-chart');
   const resetStatsBtn = document.getElementById('reset-stats-btn');
 
   const commandForm = document.getElementById('command-form');
@@ -153,6 +169,9 @@
         reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
         pinnedTaskId: parsed.pinnedTaskId || null,
         gameSession: parsed.gameSession && typeof parsed.gameSession.endAt === 'number' ? parsed.gameSession : null,
+        dailyHistory: parsed.dailyHistory && typeof parsed.dailyHistory === 'object' && !Array.isArray(parsed.dailyHistory)
+          ? parsed.dailyHistory
+          : {},
         stats: { ...defaultState.stats, ...(parsed.stats || {}) }
       };
     } catch {
@@ -166,6 +185,38 @@
     } catch {
       // Ignore storage quota errors
     }
+  }
+
+  function getLocalDateKey(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function recordDailyStat(type, minutes) {
+    const mins = Math.max(0, Math.floor(Number(minutes) || 0));
+    if (mins <= 0) return;
+
+    const todayKey = getLocalDateKey();
+    if (!state.dailyHistory || typeof state.dailyHistory !== 'object') {
+      state.dailyHistory = {};
+    }
+    const existing = state.dailyHistory[todayKey] || {};
+    const entry = {
+      focus: Number(existing.focus) || 0,
+      game: Number(existing.game) || 0
+    };
+
+    if (type === 'focus') {
+      entry.focus += mins;
+      state.stats.focusMinutes += mins;
+    } else if (type === 'game') {
+      entry.game += mins;
+      state.stats.gameMinutes += mins;
+    }
+
+    state.dailyHistory[todayKey] = entry;
   }
 
   function formatTime(totalSec) {
@@ -261,7 +312,43 @@
     }
   }
 
+  function speakTTS(text, options = {}) {
+    if (!state.settings.soundEnabled || !state.settings.ttsEnabled) return;
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+    if (!text) return;
+
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'id-ID';
+      utterance.rate = typeof options.rate === 'number' ? options.rate : 1.0;
+      utterance.pitch = typeof options.pitch === 'number' ? options.pitch : 0.98;
+
+      const voices = window.speechSynthesis.getVoices();
+      if (Array.isArray(voices) && voices.length > 0) {
+        const idVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('id'))
+          || voices.find((v) => v.lang && v.lang.toLowerCase().includes('id'));
+        if (idVoice) {
+          utterance.voice = idVoice;
+        }
+      }
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // Ignore TTS errors in restricted browsers
+    }
+  }
+
+  function clearEscalationTimer() {
+    if (escalationTimerId) {
+      clearInterval(escalationTimerId);
+      escalationTimerId = null;
+    }
+    escalationLevel = 0;
+    alertBanner.classList.remove('is-urgent');
+  }
+
   function showAlert(message, context) {
+    clearEscalationTimer();
     activeAlertContext = context;
     alertBannerText.textContent = message;
     if (context === 'game-done') {
@@ -277,14 +364,52 @@
     setSubstatusNotice(message, 6000);
     playChime();
     sendBrowserNotification('DAMARTIFICIAL', message);
+    speakTTS(message);
+
+    if (context === 'game-done' || context === 'guard' || context === 'reminder') {
+      escalationLevel = 1;
+      escalationTimerId = setInterval(() => {
+        if (alertBanner.hidden) {
+          clearEscalationTimer();
+          return;
+        }
+        if (escalationLevel < 3) {
+          escalationLevel += 1;
+        }
+
+        const isUrgent = escalationLevel >= 3;
+        const nextMsg = isUrgent ? pick(MSG.escalationLevel3) : pick(MSG.escalationLevel2);
+        const ttsOpts = isUrgent
+          ? { rate: 1.1, pitch: 0.88 }
+          : { rate: 1.05, pitch: 0.95 };
+
+        if (isUrgent) {
+          alertBanner.classList.add('is-urgent');
+        }
+        alertBannerText.textContent = nextMsg;
+        setSubstatusNotice(nextMsg, 6000);
+        playChime();
+        sendBrowserNotification('DAMARTIFICIAL', nextMsg);
+        speakTTS(nextMsg, ttsOpts);
+        addCommandLog(`Eskalasi Lv.${escalationLevel}: pengingat belum direspons`);
+      }, ESCALATION_INTERVAL_MS);
+    }
   }
 
   function hideAlert() {
+    clearEscalationTimer();
     alertBanner.hidden = true;
     activeAlertContext = null;
     alertConfirmBtn.textContent = 'Kembali Fokus';
     alertDismissBtn.textContent = 'Tutup';
     globalStatusBadge.classList.remove('is-alert');
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore TTS cancel errors
+      }
+    }
     updateHeaderAndCoreUI();
   }
 
@@ -346,6 +471,14 @@
     gameTooLong: [
       'Sir Damar, Anda sendiri yang meminta saya mengingatkan. Waktunya menutup game.',
       'Tugas Anda masih menunggu. Game bisa dilanjutkan nanti, saya tidak ke mana-mana.'
+    ],
+    escalationLevel2: [
+      'Sir Damar, batas waktu sudah terlewati. Tugas Anda masih menunggu untuk segera diselesaikan.',
+      'Pengingat kedua, Sir. Mohon hentikan distraksi dan kembali ke agenda utama Anda.'
+    ],
+    escalationLevel3: [
+      'Sir Damar, peringatan terakhir. Tutup game sekarang dan segera kembali ke workstation Anda.',
+      'Perhatian penuh diperlukan, Sir. Matikan game detik ini juga dan lanjutkan tugas Anda.'
     ],
     taskDone: [
       'Satu tugas selesai. Efisien, Sir.'
@@ -486,7 +619,7 @@
     focusTimer.running = false;
     focusTimer.endAt = 0;
     const completedMins = Math.round(focusTimer.totalSec / 60);
-    state.stats.focusMinutes += completedMins;
+    recordDailyStat('focus', completedMins);
     saveState();
     renderStats();
     focusTimer.remainingSec = state.settings.focusMinutes * 60;
@@ -512,10 +645,23 @@
     focusTimer.endAt = Date.now() + focusTimer.remainingSec * 1000;
     awayStartedAt = 0;
     pendingResumeFocusBtn = false;
-    lastCompletedGame = null;
-    if (state.gameSession) {
+
+    const activeOrDoneGame = state.gameSession || lastCompletedGame;
+    if (activeOrDoneGame) {
+      const gameEndedAt = state.gameSession ? Date.now() : (lastCompletedGame.endedAt || Date.now());
+      const { playedSec, recordedMins, durationLabel } = commitGameSessionDuration(activeOrDoneGame, gameEndedAt);
       state.gameSession = null;
-      saveState();
+      lastCompletedGame = null;
+      if (activeAlertContext === 'game-done') {
+        hideAlert();
+      }
+      if (playedSec > 0) {
+        addCommandLog(`Selesai main game (${durationLabel})`);
+      }
+      if (recordedMins > 0 || state.gameSession === null) {
+        saveState();
+        renderStats();
+      }
     }
     setSubstatusNotice(isResuming ? pick(MSG.focusResume) : pick(MSG.focusStart), 6000);
     focusTimer.intervalId = setInterval(syncFocusTimerTick, 500);
@@ -829,6 +975,32 @@
     updateHeaderAndCoreUI();
   }
 
+  function formatDurationLabel(playedSec) {
+    const playedMins = Math.floor(playedSec / 60);
+    const remSecs = playedSec % 60;
+    if (playedMins === 0) return `${remSecs} detik`;
+    if (remSecs === 0) return `${playedMins} menit`;
+    return `${playedMins} menit ${remSecs} detik`;
+  }
+
+  function commitGameSessionDuration(source, endedAt = Date.now()) {
+    if (!source) return { playedSec: 0, recordedMins: 0, durationLabel: '0 detik' };
+    const startedAt = typeof source.startedAt === 'number'
+      ? source.startedAt
+      : (source.endAt - source.totalSec * 1000);
+    const playedMs = Math.max(0, endedAt - startedAt);
+    const playedSec = Math.floor(playedMs / 1000);
+    const recordedMins = playedSec >= 30 ? Math.max(1, Math.round(playedSec / 60)) : 0;
+    if (recordedMins > 0) {
+      recordDailyStat('game', recordedMins);
+    }
+    return {
+      playedSec,
+      recordedMins,
+      durationLabel: formatDurationLabel(playedSec)
+    };
+  }
+
   function finishGameSession() {
     let source = null;
     let endedAt = Date.now();
@@ -836,7 +1008,6 @@
     if (state.gameSession) {
       source = state.gameSession;
       state.gameSession = null;
-      saveState();
     } else if (lastCompletedGame) {
       source = lastCompletedGame;
       endedAt = lastCompletedGame.endedAt || endedAt;
@@ -849,21 +1020,9 @@
       hideAlert();
     }
 
-    const startedAt = typeof source.startedAt === 'number'
-      ? source.startedAt
-      : (source.endAt - source.totalSec * 1000);
-    const playedMs = Math.max(0, endedAt - startedAt);
-    const playedSec = Math.floor(playedMs / 1000);
-    const playedMins = Math.floor(playedSec / 60);
-    const remSecs = playedSec % 60;
-    let durationLabel;
-    if (playedMins === 0) {
-      durationLabel = `${remSecs} detik`;
-    } else if (remSecs === 0) {
-      durationLabel = `${playedMins} menit`;
-    } else {
-      durationLabel = `${playedMins} menit ${remSecs} detik`;
-    }
+    const { durationLabel } = commitGameSessionDuration(source, endedAt);
+    saveState();
+    renderStats();
     const hasPausedFocus = Boolean(source.pausedFocusByGame) && focusTimer.remainingSec < focusTimer.totalSec;
 
     pendingResumeFocusBtn = hasPausedFocus;
@@ -1001,8 +1160,77 @@
     }
   }
 
+  function renderWeeklyChart() {
+    if (!weeklyChart) return;
+    weeklyChart.innerHTML = '';
+
+    const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    const today = new Date();
+    const todayKey = getLocalDateKey(today);
+    const days = [];
+
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
+      const key = getLocalDateKey(d);
+      const record = (state.dailyHistory && state.dailyHistory[key]) || {};
+      days.push({
+        key,
+        label: dayNames[d.getDay()],
+        dateNum: `${d.getDate()}/${d.getMonth() + 1}`,
+        isToday: key === todayKey,
+        focus: Number(record.focus) || 0,
+        game: Number(record.game) || 0
+      });
+    }
+
+    const maxVal = Math.max(1, ...days.map((d) => Math.max(d.focus, d.game)));
+
+    days.forEach((day) => {
+      const dayEl = document.createElement('div');
+      dayEl.className = `chart-day${day.isToday ? ' is-today' : ''}`;
+      dayEl.title = `${day.label} (${day.dateNum}): Fokus ${day.focus} menit, Game ${day.game} menit`;
+
+      const barsEl = document.createElement('div');
+      barsEl.className = 'chart-bars';
+
+      const focusCol = document.createElement('div');
+      focusCol.className = 'chart-bar-col';
+      const focusVal = document.createElement('span');
+      focusVal.className = 'chart-bar-val';
+      focusVal.textContent = day.focus > 0 ? `${day.focus}m` : '';
+      const focusBar = document.createElement('div');
+      focusBar.className = `chart-bar is-focus${day.focus === 0 ? ' is-empty' : ''}`;
+      focusBar.style.height = day.focus > 0 ? `${Math.max(8, Math.round((day.focus / maxVal) * 100))}%` : '3px';
+      focusCol.appendChild(focusVal);
+      focusCol.appendChild(focusBar);
+
+      const gameCol = document.createElement('div');
+      gameCol.className = 'chart-bar-col';
+      const gameVal = document.createElement('span');
+      gameVal.className = 'chart-bar-val';
+      gameVal.textContent = day.game > 0 ? `${day.game}m` : '';
+      const gameBar = document.createElement('div');
+      gameBar.className = `chart-bar is-game${day.game === 0 ? ' is-empty' : ''}`;
+      gameBar.style.height = day.game > 0 ? `${Math.max(8, Math.round((day.game / maxVal) * 100))}%` : '3px';
+      gameCol.appendChild(gameVal);
+      gameCol.appendChild(gameBar);
+
+      barsEl.appendChild(focusCol);
+      barsEl.appendChild(gameCol);
+
+      const labelEl = document.createElement('span');
+      labelEl.className = 'chart-day-label';
+      labelEl.textContent = day.isToday ? 'Hari ini' : day.label;
+
+      dayEl.appendChild(barsEl);
+      dayEl.appendChild(labelEl);
+      weeklyChart.appendChild(dayEl);
+    });
+  }
+
   function renderStats() {
     statFocusMinutes.textContent = String(state.stats.focusMinutes);
+    statGameMinutes.textContent = String(state.stats.gameMinutes || 0);
     statRemindersDone.textContent = String(state.stats.remindersTriggered);
     statTasksDone.textContent = String(state.stats.tasksDone);
     statGuardSaved.textContent = String(state.stats.guardSaved);
@@ -1010,6 +1238,29 @@
     miniStatFocus.textContent = String(state.stats.focusMinutes);
     miniStatTasks.textContent = String(state.stats.tasksDone);
     miniStatGuard.textContent = String(state.stats.guardSaved);
+
+    const todayKey = getLocalDateKey();
+    const todayEntry = (state.dailyHistory && state.dailyHistory[todayKey]) || {};
+    const todayFocus = Number(todayEntry.focus) || 0;
+    const todayGame = Number(todayEntry.game) || 0;
+    const todayTotal = todayFocus + todayGame;
+
+    todayFocusMin.textContent = `${todayFocus} menit`;
+    todayGameMin.textContent = `${todayGame} menit`;
+
+    if (todayTotal > 0) {
+      const focusPct = Math.round((todayFocus / todayTotal) * 100);
+      const gamePct = 100 - focusPct;
+      todayFocusRatio.textContent = `Rasio Fokus ${focusPct}%`;
+      todayRatioFocus.style.width = `${focusPct}%`;
+      todayRatioGame.style.width = `${gamePct}%`;
+    } else {
+      todayFocusRatio.textContent = 'Belum ada aktivitas';
+      todayRatioFocus.style.width = '0%';
+      todayRatioGame.style.width = '0%';
+    }
+
+    renderWeeklyChart();
   }
 
   function handleCommand(rawText) {
@@ -1143,6 +1394,8 @@
   settingsOpenBtn.addEventListener('click', () => {
     focusDurationInput.value = String(state.settings.focusMinutes);
     settingsSoundCheckbox.checked = state.settings.soundEnabled;
+    settingsTtsCheckbox.checked = state.settings.ttsEnabled;
+    ttsTestFeedback.textContent = '';
     settingsDialog.showModal();
   });
 
@@ -1152,10 +1405,30 @@
     if (e.target === settingsDialog) settingsDialog.close();
   });
 
+  testTtsBtn.addEventListener('click', () => {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      ttsTestFeedback.textContent = 'Browser ini tidak mendukung Web Speech Synthesis (TTS).';
+      return;
+    }
+    if (!settingsSoundCheckbox.checked || !settingsTtsCheckbox.checked) {
+      ttsTestFeedback.textContent = 'Aktifkan Suara Pengingat dan Suara Bicara (TTS) terlebih dahulu.';
+      return;
+    }
+    const prevSound = state.settings.soundEnabled;
+    const prevTts = state.settings.ttsEnabled;
+    state.settings.soundEnabled = true;
+    state.settings.ttsEnabled = true;
+    speakTTS('Sistem suara DAMARTIFICIAL siap mendampingi fokus Anda, Sir Damar.');
+    state.settings.soundEnabled = prevSound;
+    state.settings.ttsEnabled = prevTts;
+    ttsTestFeedback.textContent = 'Memutar suara uji DAMARTIFICIAL...';
+  });
+
   settingsSaveBtn.addEventListener('click', () => {
     const newMins = Math.max(5, Math.min(120, Number(focusDurationInput.value) || 25));
     state.settings.focusMinutes = newMins;
     state.settings.soundEnabled = settingsSoundCheckbox.checked;
+    state.settings.ttsEnabled = settingsTtsCheckbox.checked;
     saveState();
     if (!focusTimer.running) {
       focusTimer.totalSec = newMins * 60;
@@ -1298,6 +1571,7 @@
 
   resetStatsBtn.addEventListener('click', () => {
     state.stats = { ...defaultState.stats };
+    state.dailyHistory = {};
     saveState();
     renderStats();
   });

@@ -627,6 +627,11 @@ input:disabled {
   margin-bottom: 18px;
 }
 
+.alert-banner.is-urgent {
+  background: rgba(255, 95, 109, 0.16);
+  border-color: var(--danger);
+}
+
 .alert-banner[hidden] {
   display: none;
 }
@@ -849,15 +854,15 @@ input:disabled {
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .stat-box {
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 16px;
+  padding: 14px 12px;
 }
 
 .stat-value {
@@ -867,10 +872,200 @@ input:disabled {
   color: var(--accent);
 }
 
+.stat-value--danger {
+  color: var(--danger);
+}
+
 .stat-label {
   font-size: 0.8rem;
   color: var(--text-muted);
   margin-top: 4px;
+}
+
+/* Focus vs Game Comparison Panel */
+.stats-compare-panel {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.compare-today-box,
+.compare-weekly-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+}
+
+.compare-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.compare-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.compare-today-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.compare-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.compare-metric strong {
+  color: var(--text-primary);
+}
+
+.ratio-track {
+  width: 100%;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-deep);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+}
+
+.ratio-fill-focus {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+
+.ratio-fill-game {
+  height: 100%;
+  background: var(--danger);
+  transition: width 0.3s ease;
+}
+
+.chart-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.legend-dot.is-focus {
+  background: var(--accent);
+}
+
+.legend-dot.is-game {
+  background: var(--danger);
+}
+
+.weekly-chart {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+  padding-top: 8px;
+}
+
+.chart-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.chart-bars {
+  width: 100%;
+  height: 120px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.chart-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  flex: 1;
+  max-width: 18px;
+  gap: 4px;
+}
+
+.chart-bar-val {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.chart-bar {
+  width: 100%;
+  min-height: 3px;
+  border-radius: 4px 4px 0 0;
+  transition: height 0.3s ease;
+}
+
+.chart-bar.is-focus {
+  background: var(--accent);
+}
+
+.chart-bar.is-game {
+  background: var(--danger);
+}
+
+.chart-bar.is-empty {
+  opacity: 0.22;
+}
+
+.chart-day-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.chart-day.is-today .chart-day-label {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tts-row-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 /* Dialog */
@@ -978,6 +1173,35 @@ dialog.hud-dialog::backdrop {
   .alert-banner {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .weekly-chart {
+    gap: 5px;
+  }
+
+  .chart-bars {
+    height: 96px;
+    gap: 3px;
+  }
+
+  .chart-bar-val {
+    font-size: 0.62rem;
+  }
+
+  .chart-day-label {
+    font-size: 0.68rem;
+  }
+
+  .toggle-row {
+    flex-wrap: wrap;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .stat-box:last-child {
+    grid-column: 1 / -1;
   }
 }
 
